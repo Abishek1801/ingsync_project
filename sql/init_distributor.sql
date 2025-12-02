@@ -13,6 +13,8 @@ CREATE TABLE IF NOT EXISTS global_analytics (
     UNIQUE (store_id, ingredient_name)
 );
 
+    
+
 -- Seed huge stock for Distributor
 INSERT INTO distributor_inventory (ingredient_name, available_stock) VALUES 
     ('Burger Patty', 3500),
