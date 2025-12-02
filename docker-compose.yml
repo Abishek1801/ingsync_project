@@ -1,0 +1,72 @@
+version: '3.8'
+
+services:
+  # --- REGION A ---
+  distributor_a:
+    image: cockroachdb/cockroach:v23.1.10
+    command: start-single-node --insecure
+    ports: ["26257:26257", "8080:8080"]
+    volumes:
+      - ./sql/init_distributor.sql:/docker-entrypoint-initdb.d/init.sql
+
+  store_db_1: # Region A Primary
+    image: postgres:15
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: store_db
+    ports: ["5432:5432"]
+    volumes:
+      - ./sql/init_store.sql:/docker-entrypoint-initdb.d/init.sql
+
+  store_db_2: # Region A Secondary (Backup)
+    image: postgres:15
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: store_db
+    ports: ["5433:5432"]
+    volumes:
+      - ./sql/init_store.sql:/docker-entrypoint-initdb.d/init.sql
+
+  # --- REGION B ---
+  distributor_b:
+    image: cockroachdb/cockroach:v23.1.10
+    command: start-single-node --insecure --http-addr=0.0.0.0:8081 --listen-addr=0.0.0.0:26258
+    ports: ["26258:26258", "8081:8081"]
+    volumes:
+      - ./sql/init_distributor.sql:/docker-entrypoint-initdb.d/init.sql
+
+  store_db_3: # Region B Primary
+    image: postgres:15
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: store_db
+    ports: ["5434:5432"]
+    volumes:
+      - ./sql/init_store.sql:/docker-entrypoint-initdb.d/init.sql
+
+  store_db_4: # Region B Secondary (Backup)
+    image: postgres:15
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: store_db
+    ports: ["5435:5432"]
+    volumes:
+      - ./sql/init_store.sql:/docker-entrypoint-initdb.d/init.sql
+
+  # --- COORDINATOR ---
+  coordinator:
+    build: ./coordinator
+    ports: ["8000:8000"]
+    depends_on:
+      - store_db_1
+      - store_db_2
+      - store_db_3
+      - store_db_4
+      - distributor_a
+      - distributor_b
+    volumes:
+      - ./coordinator:/app
