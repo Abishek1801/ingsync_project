@@ -1,91 +1,69 @@
 version: '3.8'
 
 services:
-  # --- REGION A (Phoenix) ---
-  # Primary Distributor for Region A
+  # ================= REGION A (PHOENIX) =================
   distributor_a:
     image: cockroachdb/cockroach:v23.1.10
     command: start-single-node --insecure
-    # FIX: Mapped Admin UI to 9090 to avoid conflict with standard 8080
     ports:
-      - "26257:26257"  # SQL Port
-      - "9090:8080"    # Admin UI
+      - "26257:26257"
+      - "9090:8080"
     volumes:
       - ./sql/init_distributor.sql:/docker-entrypoint-initdb.d/init.sql
+      - distributor_a_data:/cockroach/cockroach-data
 
-  # Store 1 Primary (Read/Write)
   store_1_primary:
     image: postgres:15
-    environment:
-      POSTGRES_USER: admin
-      POSTGRES_PASSWORD: password
-      POSTGRES_DB: store_db
-    ports:
-      - "5432:5432"
+    environment: [POSTGRES_USER=admin, POSTGRES_PASSWORD=password, POSTGRES_DB=store_db]
+    ports: ["5432:5432"]
     volumes:
       - ./sql/init_store.sql:/docker-entrypoint-initdb.d/init.sql
+      - store_1_data:/var/lib/postgresql/data
 
-  # Store 1 Replica (High Availability / Read-Only)
   store_1_replica:
     image: postgres:15
-    environment:
-      POSTGRES_USER: admin
-      POSTGRES_PASSWORD: password
-      POSTGRES_DB: store_db
-    ports:
-      - "5433:5432"
-    volumes:
-      - ./sql/init_store.sql:/docker-entrypoint-initdb.d/init.sql
+    environment: [POSTGRES_USER=admin, POSTGRES_PASSWORD=password, POSTGRES_DB=store_db]
+    ports: ["5433:5432"]
+    volumes: ["./sql/init_store.sql:/docker-entrypoint-initdb.d/init.sql"]
 
-  # --- REGION B (New York) ---
-  # Primary Distributor for Region B
+  # ================= REGION B (NEW YORK) =================
   distributor_b:
     image: cockroachdb/cockroach:v23.1.10
-    # Configured to listen on secondary ports internally
     command: start-single-node --insecure --http-addr=0.0.0.0:8081 --listen-addr=0.0.0.0:26258
-    # FIX: Mapped Admin UI to 9091
     ports:
-      - "26258:26258" # SQL Port
-      - "9091:8081"   # Admin UI
+      - "26258:26258"
+      - "9091:8081"
     volumes:
       - ./sql/init_distributor.sql:/docker-entrypoint-initdb.d/init.sql
+      - distributor_b_data:/cockroach/cockroach-data
 
-  # Store 2 Primary (Read/Write)
   store_2_primary:
     image: postgres:15
-    environment:
-      POSTGRES_USER: admin
-      POSTGRES_PASSWORD: password
-      POSTGRES_DB: store_db
-    ports:
-      - "5434:5432"
+    environment: [POSTGRES_USER=admin, POSTGRES_PASSWORD=password, POSTGRES_DB=store_db]
+    ports: ["5434:5432"]
     volumes:
       - ./sql/init_store.sql:/docker-entrypoint-initdb.d/init.sql
+      - store_2_data:/var/lib/postgresql/data
 
-  # Store 2 Replica (High Availability / Read-Only)
   store_2_replica:
     image: postgres:15
-    environment:
-      POSTGRES_USER: admin
-      POSTGRES_PASSWORD: password
-      POSTGRES_DB: store_db
-    ports:
-      - "5435:5432"
-    volumes:
-      - ./sql/init_store.sql:/docker-entrypoint-initdb.d/init.sql
+    environment: [POSTGRES_USER=admin, POSTGRES_PASSWORD=password, POSTGRES_DB=store_db]
+    ports: ["5435:5432"]
+    volumes: ["./sql/init_store.sql:/docker-entrypoint-initdb.d/init.sql"]
 
-  # --- COORDINATOR (The Brain) ---
+  # ================= COORDINATOR =================
   coordinator:
     build: ./coordinator
-    ports:
-      - "8000:8000"
-    # Ensure all DBs are started before the app
+    ports: ["8000:8000"]
     depends_on:
       - store_1_primary
-      - store_1_replica
       - store_2_primary
-      - store_2_replica
       - distributor_a
       - distributor_b
-    volumes:
-      - ./coordinator:/app
+    volumes: ["./coordinator:/app"]
+
+volumes:
+  store_1_data:
+  store_2_data:
+  distributor_a_data:
+  distributor_b_data:
